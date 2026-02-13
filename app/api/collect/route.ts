@@ -1,8 +1,4 @@
 ﻿import { NextRequest, NextResponse } from "next/server";
-import path from "path";
-// `geoip-lite` loads binary data files at import time. Importing it at
-// module scope causes Next to try to bundle/read those files during build.
-// Dynamically import inside the handler to defer loading until runtime.
 import { appendRow } from "@/lib/googleSheets";
 import { getClientIp } from "@/lib/ip";
 
@@ -32,23 +28,11 @@ export async function POST(request: NextRequest) {
   }
 
   const ip = getClientIp(request);
-
-  // Ensure geoip-lite finds its data files when running inside Next's server bundle.
-  const dataDir = path.join(process.cwd(), "node_modules", "geoip-lite", "data");
-  process.env.GEODATADIR = dataDir;
-  ;(global as any).geodatadir = dataDir;
-
-  const geoip = (await import("geoip-lite")) as any;
-  const geo = ip ? geoip.lookup(ip) : null;
-
   const timestamp = new Date().toISOString();
 
   const row = [
     timestamp,
     ip,
-    geo?.country || "",
-    geo?.region || "",
-    geo?.city || "",
     safeString(body.userAgent),
     safeString(body.platform),
     safeString(body.screen),
@@ -63,7 +47,6 @@ export async function POST(request: NextRequest) {
     console.info("/api/collect received:", {
       timestamp,
       ip,
-      geo: geo || null,
       body: {
         userAgent: safeString(body.userAgent),
         platform: safeString(body.platform),
